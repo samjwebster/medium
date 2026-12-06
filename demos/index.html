@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>medium · demos</title>
+  <link rel="stylesheet" href="../site/style.css">
+</head>
+<body class="studio-body">
+<div class="studio">
+  <aside class="panel">
+    <a class="back" href="../index.html">← medium</a>
+    <p class="byline">Created by Sam Webster · <a href="https://samjwebster.com">samjwebster.com</a> · <a href="https://github.com/samjwebster">github.com/samjwebster</a> · <a href="https://instagram.com/tntwntythr">instagram.com/tntwntythr</a></p>
+    <h1>Demos</h1>
+    <p class="dim" style="margin:0">Generative pieces, one material each. Every mark is a <code>stroke()</code> or <code>fill()</code> on a <code>MED.Medium</code>.</p>
+
+    <h3>Piece</h3>
+    <select id="pick"></select>
+    <div class="row">
+      <button id="new">new seed</button>
+      <button id="save">save PNG</button>
+    </div>
+    <p id="state" class="dim"></p>
+
+    <h3>About</h3>
+    <p id="about" style="margin:0"></p>
+
+    <h3>Uses</h3>
+    <p id="uses" class="uses"></p>
+
+    <h3>Source</h3>
+    <a id="src">source</a>
+
+    <p class="note">Each piece is a generator over a seeded kit (<code>demos/kit.js</code>: randomness, noise fields,
+      geometry helpers and a small spacer that keeps marks apart), shown by a p5 host (<code>demos/host.js</code>).</p>
+  </aside>
+
+  <main class="stage">
+    <iframe id="frame" title="demo"></iframe>
+  </main>
+</div>
+
+<script>
+const DEMOS = {
+  reef: {
+    title: "Reef", material: "watercolour · cold-press",
+    about: "A mosaic of washes. Organic cells are placed biggest first, each shrunk to fit between its neighbours, and the gaps stay as dry paper. Each cell is a region fill: a plain wash, a second glaze inside it, a dense drop of pigment, or only its wall.",
+    uses: ["fill() with watercolour", "edge, wet, bloom, granulate", "stroke() cell walls"],
+  },
+  impasto: {
+    title: "Impasto", material: "bristle brush · canvas",
+    about: "Thick paint. A dry-brushed ground, a few suns painted as rings of short curved dabs, then four passes of flow-aligned dabs from wide to narrow, each painting over the last. Try it with a low light: the ridges are the subject.",
+    uses: ["fill() dry-brushed ground", "load, dryRate, impasto, bristles", "light.elevation"],
+  },
+  cluster: {
+    title: "Cluster", material: "wax crayon · cold-press",
+    about: "One unit, repeated: a cluster of 3–7 crayon strokes, in forms like parallel, fan, arc, zigzag and stepped. Each cluster's footprint is clip-packed, so a cluster that lands against others is cut short and its strokes stop at the cut. Panels can repeat the plan, redrawn by hand with the palette shuffled.",
+    uses: ["stroke() with crayon", "wax, pressure, profile: \"press\"", "fill() wax scumbles", "surface colour per seed"],
+  },
+  orrery: {
+    title: "Orrery", material: "graphite pencil · hot-press",
+    about: "A solar system shaded like an illustration: every body is a sphere drawn with cross-contour hatching, latitude lines then longitude, and each pass only lays graphite where the shading is darker than its threshold. Pressure follows the tone, so the graphite sheen builds in the core shadows.",
+    uses: ["pointPressure (per-point tone)", "grade", "light.sheen"],
+  },
+};
+
+const pick = document.getElementById("pick"), frame = document.getElementById("frame");
+pick.innerHTML = Object.entries(DEMOS).map(([id, d]) => `<option value="${id}">${d.title} · ${d.material}</option>`).join("");
+
+function show(id, seed = Math.floor(Math.random() * 1e6)) {
+  if (!DEMOS[id]) id = Object.keys(DEMOS)[0];
+  const d = DEMOS[id];
+  pick.value = id;
+  history.replaceState(null, "", "#" + id);
+  document.getElementById("about").textContent = d.about;
+  document.getElementById("uses").innerHTML = d.uses.map(u => `<code>${u}</code>`).join(" ");
+  document.getElementById("src").href = `works/${id}.js`;
+  document.getElementById("src").textContent = `demos/works/${id}.js`;
+  document.getElementById("state").textContent = "loading…";
+  frame.src = `view.html?work=${id}&seed=${seed}`;
+}
+
+pick.onchange = () => show(pick.value);
+document.getElementById("new").onclick = () => show(pick.value);
+document.getElementById("save").onclick = () => frame.contentWindow.postMessage({ cmd: "save" }, "*");
+window.addEventListener("message", e => {
+  const m = e.data || {};
+  if (m.seed != null) document.getElementById("state").textContent = `seed ${m.seed} · ${m.running ? "rendering…" : "done"}`;
+});
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

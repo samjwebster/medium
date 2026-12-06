@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>medium: drawing materials on simulated paper</title>
+  <meta name="description" content="Ink, pencil, chalk, watercolour, paint and more, simulated per pixel on papers, canvas and board. Plain JS, works with p5.">
+  <link rel="stylesheet" href="site/style.css">
+  <script src="lib/p5.min.js"></script>
+  <script src="dist/medium.min.js"></script>
+</head>
+<body>
+
+<header class="wrap">
+  <p class="byline">Created by Sam Webster · <a href="https://samjwebster.com">samjwebster.com</a> · <a href="https://github.com/samjwebster">github.com/samjwebster</a> · <a href="https://instagram.com/tntwntythr">instagram.com/tntwntythr</a></p>
+  <h1>medium</h1>
+  <p class="lede">Drawing materials simulated per pixel: ink, ballpoint, marker, pencil, charcoal, chalk, crayon, watercolour and brush paint,
+    on twelve papers and boards. Any material works on any surface. Plain JavaScript with no dependencies, plus a small adapter for p5.</p>
+  <nav>
+    <a href="dist/medium.min.js" download>medium.min.js <small>43 KB</small></a>
+    <a href="dist/medium.p5.min.js" download>medium.p5.min.js <small>1 KB, p5 adapter</small></a>
+    <a href="#api">API</a>
+    <a href="demos/index.html">Demos</a>
+    <a href="playground/index.html">Playground</a>
+  </nav>
+</header>
+
+<section class="wrap">
+  <figure>
+    <div class="sketch cursor" id="pad"></div>
+    <figcaption>
+      <select id="pad-mat"></select>
+      <span class="dim">on</span>
+      <select id="pad-surf"></select>
+      <span id="pad-swatches" class="swatches"></span>
+      <label>size <input type="range" id="pad-size" min="0.2" max="12" step="0.1"></label>
+      <span class="dim">draw on it (pen pressure works)</span>
+      <button id="pad-clear">clear</button>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="wrap">
+  <h2>Quick start</h2>
+<pre><code>&lt;script src="p5.min.js">&lt;/script>
+&lt;script src="medium.min.js">&lt;/script>
+&lt;script src="medium.p5.min.js">&lt;/script>
+&lt;script src="sketch.js">&lt;/script></code></pre>
+<pre><code>// sketch.js: flow lines in pencil on cold-press paper
+function setup() {
+  createCanvas(800, 500);
+  noLoop();
+}
+
+function draw() {
+  mediumBegin({ surface: "coldPress", material: "pencil", seed: 7 });   // instead of background()
+  for (let i = 0; i &lt; 60; i++) {
+    let x = random(width), y = random(height);
+    const pts = [];
+    for (let k = 0; k &lt; 50; k++) {
+      pts.push([x, y]);
+      const a = noise(x * 0.004, y * 0.004) * TWO_PI * 2;
+      x += cos(a) * 4;
+      y += sin(a) * 4;
+    }
+    mediumDraw(pts);              // colour and size default to the material's
+  }
+  mediumFinish();                 // shade the paper + marks and put them on the canvas
+}</code></pre>
+  <p class="note">The medium renders the paper too, so it owns the canvas: call <code>mediumBegin()</code> instead of <code>background()</code>.
+    Sizes are in mm. By default the canvas is 200 mm across its shorter side; set <code>mm</code> (px per mm) to change that.
+    Rendering is CPU-side and per pixel, so it suits still images and slow-building sketches rather than 60 fps animation.</p>
+</section>
+
+<section class="wrap demo">
+  <h2>Materials</h2>
+  <p>Every material on the same surface, in its default colour (sizes capped at 6 mm to fit).</p>
+  <figure>
+    <div class="sketch" id="mats"></div>
+    <figcaption><span class="dim">surface</span> <select id="mats-surf"></select> <span id="mats-status" class="dim"></span></figcaption>
+  </figure>
+<pre><code>mediumBegin({ surface: "coldPress" });
+
+mediumDraw(pts, null, null, { material: "chalk" });                 // defaults
+mediumDraw(pts, "#1f3a5f", 3, { material: "ink" });                 // colour, half-width in px (like penDraw)
+mediumDraw(pts, null, null, { material: "watercolor", size: 8, opacity: 0.6 });  // size in mm, any knob
+
+mediumKnobs("chalk", { dust: 0.6 });   // default for every later chalk stroke
+mediumFinish();</code></pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Surfaces</h2>
+  <p>Surfaces have tooth (grain height), absorbency and grip. Dry media catch on the grain peaks, inks bleed by absorbency,
+    and paint fills the weave. Light shades the relief.</p>
+  <figure>
+    <div class="sketch" id="surfs"></div>
+    <figcaption><span class="dim">material</span> <select id="surfs-mat"></select> <span id="surfs-status" class="dim"></span></figcaption>
+  </figure>
+<pre><code>mediumBegin({ surface: "kraft" });
+mediumBegin({ surface: "canvas", surfaceKnobs: { color: "#e9e2d3" } });
+mediumBegin({ surface: "coldPress", paper: 0.2 });   // calmer paper look; marks still feel the full grain
+
+// several surfaces on one canvas, as above: use MED.Medium directly
+const d = pixelDensity();
+const med = new MED.Medium({
+  width: width * d, height: height * d, scale: d, ppm: 4 * d,   // 4 px per mm
+  surface: [
+    { surface: "hotPress",   x: 0,   y: 0, w: 240, h: 160 },
+    { surface: "blackboard", x: 240, y: 0, w: 240, h: 160 },
+  ],
+});
+med.stroke(pts, { material: "chalk" });
+med.present(drawingContext);</code></pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Pressure and hand</h2>
+  <p>Each stroke gets a pressure profile, a slow sideways wander and some width variation, all seeded.
+    Per-point pressure from a tablet replaces the profile.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="prof"></div>
+      <figcaption>
+        <select id="prof-mat"></select>
+        <label>pressure <input type="range" id="prof-pressure" min="0.1" max="1" step="0.05" value="0.8"></label>
+        <label>wobble <input type="range" id="prof-wobble" min="0" max="1.5" step="0.05" value="0.1"></label>
+      </figcaption>
+    </figure>
+<pre><code>// profiles: even taper press flick swell rise
+mediumDraw(pts, null, null, { profile: "flick", pressureWidth: 0.7 });
+
+// hand
+mediumDraw(pts, null, null, {
+  pressure: 0.4,        // 0..1
+  wobble: 0.5,          // sideways wander (mm)
+  wobbleLen: 30,        // its wavelength (mm)
+  widthVar: 0.3,        // width variation along the stroke
+  pressureJitter: 0.2,
+  pressureWidth: 0.7,   // how much width follows pressure (0..1)
+});
+
+// tablet: pressure per point (pointer events give 0..1)
+mediumDraw(pts, null, null, { pointPressure: pressures, profile: "even" });</code></pre>
+  </div>
+</section>
+
+<section class="wrap demo">
+  <h2>Region fills</h2>
+  <p><code>fill()</code> fills closed polygons with any material, with rims, streaks and running out of paint along <code>angle</code>.
+    Rings are even-odd, so holes work.</p>
+  <figure>
+    <div class="sketch" id="fills"></div>
+    <figcaption>
+      <select id="fills-mat"></select>
+      <label>angle <input type="range" id="fills-angle" min="0" max="180" value="30"></label>
+    </figcaption>
+  </figure>
+<pre><code>const med = mediumBegin({ surface: "coldPress" });   // returns the MED.Medium
+
+const ring = [];
+for (let a = 0; a &lt; TWO_PI; a += 0.05) ring.push([cx + cos(a) * r, cy + sin(a) * r]);
+
+med.fill([ring], { material: "watercolor", color: "#3d7dd8", angle: PI / 6 });
+med.fill([outer, hole], { material: "marker" });       // second ring is a hole
+med.fill([ring], { material: "paint", angle: HALF_PI, fromEdge: true });  // runs out of paint across the shape
+mediumFinish();</code></pre>
+</section>
+
+<section class="wrap demo">
+  <h2>Light</h2>
+  <p>Paper grain and deposited relief (paint, wax) are shaded at the end. Changing the light only re-shades; no stroke is redrawn.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="light"></div>
+      <figcaption>
+        <label>azimuth <input type="range" id="light-az" min="0" max="360" value="125"></label>
+        <label>elevation <input type="range" id="light-el" min="4" max="90" value="40"></label>
+        <label>paper <input type="range" id="light-paper" min="0" max="1" step="0.05" value="0.6"></label>
+        <label>sheen <input type="range" id="light-sheen" min="0" max="2" step="0.1" value="1"></label>
+      </figcaption>
+    </figure>
+<pre><code>const med = mediumBegin({
+  surface: "canvas",
+  light: { azimuth: 125, elevation: 40, strength: 1, sheen: 1, paper: 0.6 },
+});
+// ... strokes ...
+mediumFinish();
+
+// later, e.g. from a slider
+med.light.elevation = 10;   // raking light: grain and impasto stand out
+med.light.paper = 0.2;      // how much the paper's own texture shows
+mediumFinish();             // re-shades only</code></pre>
+  </div>
+</section>
+
+<section class="wrap demo">
+  <h2>Custom materials</h2>
+  <p>A material decides how much pigment lands on each pixel. It gets the stroke as a field
+    (distance to the edge <code>d</code>, pressure <code>pr</code>, radius <code>r</code>, ...) and the surface (<code>tooth</code>, <code>absorb</code>, ...).
+    This is the code running on the left.</p>
+  <div class="cols">
+    <figure>
+      <div class="sketch" id="custom"></div>
+      <figcaption>
+        <label>cell <input type="range" id="custom-cell" min="0.4" max="2.5" step="0.05" value="1"></label>
+        <span class="dim">on</span> <select id="custom-surf"></select>
+      </figcaption>
+    </figure>
+<pre><code id="custom-src">MED.defineMaterial({
+  name: "halftone", label: "Halftone", color: "#1f3a5f",
+  defaults: { size: 7, profile: "swell" },
+  knobs: { cell: MED.K(1, 0.4, 2.5, 0.05, "dot spacing (mm)") },
+
+  apply(R, S, k, c) {
+    const cell = k.cell * c.ppm;                     // mm -> device px
+    MED.each(R, 1, (li, gi, gx, gy, d) => {
+      // dots grow toward the middle of the stroke and with pressure
+      const depth = MED.clamp(d / R.r[li], 0, 1);
+      const rad = 0.6 * Math.sqrt(R.pr[li] * depth) * cell;
+      const u = (gx % cell) - cell / 2, v = (gy % cell) - cell / 2;
+      let a = MED.cov(rad - Math.hypot(u, v));       // anti-aliased dot edge
+      a *= 0.6 + 0.4 * S.tooth[gi];                  // grain breaks the dots up
+      S.paint(gi, c.col, a * k.opacity, c.mode);
+    });
+  },
+});</code></pre>
+  </div>
+  <p class="note">Surfaces work the same way with <code>MED.defineSurface({ name, defaults, knobs, build })</code>; see <code>src/surfaces/papers.js</code>.</p>
+</section>
+
+<section class="wrap demo">
+  <h2>Headless (Node)</h2>
+  <p>No canvas or DOM needed: render into an RGBA buffer and encode it however you like.</p>
+<pre><code>const MED = require("./medium.min.js");
+
+const med = new MED.Medium({ width: 1200, height: 800, ppm: 6, surface: "rough", seed: 1 });
+med.stroke([[100, 400], [600, 300], [1100, 420]], { material: "charcoal", size: 6 });
+
+const rgba = new Uint8ClampedArray(med.W * med.H * 4);
+med.renderInto(rgba, true);
+// examples/node-render.js writes this to a PNG with a 20-line encoder</code></pre>
+</section>
+
+<section class="wrap" id="api">
+  <h2>API</h2>
+
+  <h3>p5 adapter</h3>
+  <table>
+    <tr><td><code>mediumBegin(opts)</code></td><td>start a drawing on the p5 canvas; returns the <code>MED.Medium</code>.
+      opts: <code>surface</code>, <code>material</code>, <code>seed</code>, <code>mm</code> (px per mm), <code>light</code>, <code>surfaceKnobs</code>, <code>paper</code> (0–1)</td></tr>
+    <tr><td><code>mediumDraw(pts, col, sz, opts)</code></td><td><code>pts</code> = <code>[[x, y], ...]</code>; <code>col</code> any CSS colour or null; <code>sz</code> half the line width in px or null; <code>opts</code> = <code>{ material, ...knobs }</code></td></tr>
+    <tr><td><code>mediumFinish()</code></td><td>shade and put the result on the canvas</td></tr>
+    <tr><td><code>mediumKnobs(material, knobs)</code></td><td>knob defaults for every later stroke of that material</td></tr>
+  </table>
+
+  <h3><code>new MED.Medium(opts)</code></h3>
+  <table>
+    <tr><td><code>width</code>, <code>height</code></td><td>size in device pixels</td></tr>
+    <tr><td><code>scale</code></td><td>device px per input unit (p5: <code>pixelDensity()</code>); default 1</td></tr>
+    <tr><td><code>ppm</code></td><td>device px per mm; default <code>min(width, height) / 200</code></td></tr>
+    <tr><td><code>surface</code></td><td><code>"name"</code>, <code>{ surface, knobs }</code>, or regions <code>[{ surface, knobs, x, y, w, h }]</code> in input units</td></tr>
+    <tr><td><code>material</code></td><td>default material; <code>"ink"</code></td></tr>
+    <tr><td><code>seed</code></td><td>same seed, same image</td></tr>
+    <tr><td><code>light</code></td><td><code>{ azimuth: 125, elevation: 40, strength: 1, sheen: 1, paper: 0.6, paperRelief?, paperTone? }</code></td></tr>
+  </table>
+  <table>
+    <tr><td><code>stroke(pts, opts)</code></td><td>opts: <code>material</code>, <code>color</code>, <code>seed</code>, <code>pointPressure</code>, plus any knob below. Returns the touched rect or null</td></tr>
+    <tr><td><code>fill(rings, opts)</code></td><td>opts: <code>material</code>, <code>color</code>, <code>angle</code> (rad), <code>edge</code> (mm), <code>fromEdge</code>, plus knobs</td></tr>
+    <tr><td><code>present(ctx2d, full?)</code></td><td>draw what changed (or everything) onto a 2D context</td></tr>
+    <tr><td><code>renderInto(rgba, full?)</code></td><td>shade into a <code>Uint8ClampedArray(W * H * 4)</code></td></tr>
+    <tr><td><code>reset()</code></td><td>clear all marks, keep the surface</td></tr>
+    <tr><td><code>knobs[name]</code>, <code>colors[name]</code></td><td>per-material overrides for later strokes</td></tr>
+    <tr><td><code>light</code></td><td>edit, then <code>present(ctx, true)</code></td></tr>
+  </table>
+
+  <h3>Stroke knobs (every material)</h3>
+  <table id="api-base"></table>
+
+  <h3>Materials</h3>
+  <p class="note">Hover a knob for its description.</p>
+  <table id="api-mats"></table>
+
+  <h3>Surfaces</h3>
+  <p class="note">Every surface also takes <code>color</code>, <code>depth</code>, <code>absorb</code>, <code>grip</code> and <code>tint</code> through <code>surfaceKnobs</code>.</p>
+  <table id="api-surfs"></table>
+</section>
+
+<footer class="wrap">
+  <a href="examples/p5-basic/index.html">p5 example</a> · <a href="demos/index.html">Demos</a> · <a href="playground/index.html">Playground</a> (every knob, scenes, drawing)
+</footer>
+
+<script src="site/demos.js"></script>
+</body>
+</html>

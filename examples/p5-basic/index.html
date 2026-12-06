@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>medium · p5 example</title>
+  <link rel="stylesheet" href="../../site/style.css">
+  <script src="../../lib/p5.min.js"></script>
+  <script src="../../dist/medium.min.js"></script>
+  <script src="../../dist/medium.p5.min.js"></script>
+  <script src="sketch.js"></script>
+  <style>.sketch canvas { width: auto !important; max-width: 100%; height: auto !important; }</style>
+</head>
+<body>
+
+<header class="wrap slim">
+  <a class="back" href="../../index.html">← medium</a>
+  <h1>p5 example</h1>
+  <p class="lede">Flow lines from <code>noise()</code>, drawn with <code>mediumBegin</code> / <code>mediumDraw</code> / <code>mediumFinish</code>.
+    Source: <a href="sketch.js">sketch.js</a>.</p>
+</header>
+
+<section class="wrap">
+  <div class="demobar">
+    <select id="mat"></select>
+    <span class="dim">on</span>
+    <select id="surf"></select>
+    <button id="new">new seed</button>
+    <button id="save">save PNG</button>
+    <span id="state" class="dim"></span>
+  </div>
+  <figure>
+    <div class="sketch" id="stage"></div>
+  </figure>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const fill = (sel, reg, val) => { sel.innerHTML = Object.keys(reg).map(n => `<option value="${n}">${reg[n].label}</option>`).join(""); sel.value = val; };
+fill($("mat"), MED.materials, "pencil");
+fill($("surf"), MED.surfaces, "coldPress");
+
+// mediumDraw is synchronous: show a status first, then render on the next tick
+function rerender() {
+  $("state").textContent = "rendering…";
+  setTimeout(() => {
+    const t0 = performance.now();
+    redraw();
+    $("state").textContent = `seed ${seed} · ${Math.round(performance.now() - t0)} ms`;
+  }, 30);
+}
+$("mat").onchange = () => { material = $("mat").value; rerender(); };
+$("surf").onchange = () => { surface = $("surf").value; rerender(); };
+$("new").onclick = () => { seed = Math.floor(Math.random() * 1e6); rerender(); };
+$("save").onclick = () => saveCanvas(`medium-${material}-${surface}-${seed}`, "png");
+window.addEventListener("load", () => setTimeout(() => ($("state").textContent = `seed ${seed}`), 0));
+</script>
+</body>
+</html>
